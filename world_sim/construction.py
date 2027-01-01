@@ -954,6 +954,14 @@ def _ba3_off(cw) -> bool:
     return bool(getattr(cw, "_ba3_off_flag", False))
 
 
+def _ba4_off(cw) -> bool:
+    """BA4 margin-payer control: flag on ConstructionWorld.
+    Off restores parent exact: capacity/actual booking mint,
+    washout, true-up clawback, unsold kept, draw unpaired.
+    Set pre-step, never mid-run (register 6447)."""
+    return bool(getattr(cw, "_ba4_off_flag", False))
+
+
 def _ba2_off(cw) -> bool:
     """BA2 attribution control: flag on the ConstructionWorld
     (market/transport/border read the same flag). Off restores
@@ -6866,10 +6874,16 @@ class ConstructionWorld:
             _t16_draw_cost = float(_t16_ent.get("cost_total", 0.0))
             # Capital-pool replacement: the booking lands on the
             # op's registry Company cash (amount unchanged).
-            if _reg is not None:
-                _comp = _reg.company_for_source(e.entity_id)
-                if _comp is not None:
-                    _comp.cash += booked + _t16_draw_cost
+            if _ba4_off(self):
+                if _reg is not None:
+                    _comp = _reg.company_for_source(e.entity_id)
+                    if _comp is not None:
+                        _comp.cash += booked + _t16_draw_cost
+            # BA4 (6447 P1/P2/P4): booking mint abolished.
+            # Buyer already pays sold margin inside sale price;
+            # unsold/capacity/yesterday margin zero cash.
+            # booked/food counter diagnostic only, no credit.
+            # Draw cost paid operator->supplier in companies.
         self._advance_academia()
         self._graduates_and_research()
         self._process_permits()

@@ -100,7 +100,7 @@ def _bare_closed_op_mkt(rate):
         "output_basis": "", "margin_rate": rate,
         "margin_due": 0.0, "sold_qty": 10.0,
         "margin_on_sold": 10.0 * rate,
-        "margin_paid_to_company": -10.0 * rate,
+        "margin_paid_to_company": 10.0 * rate, "margin_unpaid_sold": 0.0,
         "true_up": "closure"}]
     return mkt
 

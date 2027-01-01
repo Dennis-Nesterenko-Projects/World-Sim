@@ -976,6 +976,11 @@ class TransferNeedsReader:
         return ok, checks, list(self.gaps)
 
 
+def _ba4_off_market(obj) -> bool:
+    cw = getattr(obj, "cw", obj)
+    return bool(getattr(cw, "_ba4_off_flag", False))
+
+
 class MarketWorld:
     """BailWorld + town markets, contracts, distributors."""
 
@@ -1791,6 +1796,27 @@ class MarketWorld:
             self.mkt_backstop_shortfall_total = (
                 float(getattr(self, "mkt_backstop_shortfall_total", 0.0)
                       or 0.0) + float(amount - paid))
+            if not _ba4_off_market(self):
+                # BA4 P1: unpaid price (margin component inside)
+                # named payable buyer-debtor seller-creditor,
+                # BA3 form, no duplicate margin payable.
+                from world_sim.entity_purse import accumulate_unpaid
+                _bid = str(getattr(buyer, "entity_id", "") or "")
+                _sid = str(getattr(seller, "entity_id", "") or "")
+                if _bid and _sid:
+                    accumulate_unpaid(
+                        getattr(self, "cw", self), due=float(amount), paid=float(paid),
+                        debtor_class="company", debtor_id=_bid,
+                        creditor_class="company", creditor_id=_sid,
+                        kind="sale_price", incurred_day=int(self.day),
+                        source_leg_id=f"ba4-sale:{_bid}:{_sid}:{kind}",
+                        town=town)
+                    _owner = getattr(self, "cw", self)
+                    _c = getattr(_owner, "ba4_counters", None)
+                    if _c is None:
+                        _c = _owner.ba4_counters = {}
+                    _c["shortfall_payable"] = _c.get(
+                        "shortfall_payable", 0) + 1
         self.transfer_log.append({
             "day": self.day, "kind": kind, "town": town,
             "buyer": getattr(buyer, "name", "?"),
@@ -2143,6 +2169,64 @@ class MarketWorld:
         self.cw.distributor_bought_2b_prev_day = {
             eid: qty for (d, eid), qty in self.distributor_bought_2b_by_op.items()
             if d == day}
+        # BA4 P1 allocation of paid price: margin component
+        # paid pro-rata, sale-row linked. No named buyer or
+        # zero paid = zero margin. No second debit here.
+        _alloc = []
+        if not _ba4_off_market(self):
+            _cursors = getattr(self, "_ba4_alloc_cursors", None)
+            if _cursors is None:
+                _cursors = self._ba4_alloc_cursors = {}
+            for _kind, _rows in (
+                    ("spot", self.spot_settlements),
+                    ("contract", self.contract_settlements),
+                    ("distributor", self.distributor_settlements)):
+                _start = _cursors.get(_kind, 0)
+                _cursors[_kind] = len(_rows)
+                for _r in _rows[_start:]:
+                    if int(_r.get("day", -1)) != int(day):
+                        continue
+                    _op = self.cw.operations.get(
+                        str(_r.get("seller_op_id", "")))
+                    if _op is None:
+                        continue
+                    _qty = float(_r.get("qty", 0.0))
+                    _price = float(_r.get(
+                        "clearing_price", _r.get("price", 0.0)) or 0.0)
+                    _req = _qty * _price
+                    _paid_amt = float(_r.get("amount_paid", 0.0))
+                    _buyer = str(_r.get("buyer_id", "") or "")
+                    _frac = (min(1.0, max(0.0, _paid_amt / _req))
+                             if _req > 0 else 0.0)
+                    if not _buyer or _buyer == "household":
+                        _frac = 0.0
+                    _alloc.append({
+                        "day": int(day), "kind": _kind,
+                        "buyer_id": _buyer,
+                        "seller_id": str(_r.get("seller_id", "")),
+                        "seller_op_id": str(_r.get("seller_op_id", "")),
+                        "good": str(_r.get("good", "")),
+                        "qty": _qty, "margin_rate": float(_op.margin),
+                        "margin_on_sold": _qty * float(_op.margin),
+                        "margin_paid": (
+                            _qty * float(_op.margin) * _frac
+                            if _op.margin >= 0 else
+                            _qty * float(_op.margin)),
+                        "paid_fraction": _frac,
+                        "amount_paid": _paid_amt,
+                        "amount_requested": _req})
+            _all = getattr(self, "ba4_margin_allocations", None)
+            if _all is None:
+                _all = self.ba4_margin_allocations = []
+            _all.extend(_alloc)
+            _c = getattr(self.cw, "ba4_counters", None)
+            if _c is None:
+                _c = self.cw.ba4_counters = {}
+            _c["allocation_rows"] = _c.get("allocation_rows", 0) + len(_alloc)
+            _c["allocation_paid_positive"] = _c.get(
+                "allocation_paid_positive", 0) + sum(
+                1 for a in _alloc if a["margin_paid"] > 0)
+        self.cw.ba4_margin_alloc_prev_day = _alloc
 
     def _retry_deferred_warehouse_draws(self) -> None:
         """Retry today's deferred lumber/metal draws after the
@@ -2233,10 +2317,36 @@ class MarketWorld:
             if buyer is None or (sale.get("payer_kind") != "government"
                                  and buyer.cash + 1e-9 < amount):
                 gov_buyer = _GovernmentBuyer(self, f"town_{town.lower()}")
-                paid, tax = self._transfer(gov_buyer, seller, amount,
+                _payer_id = str(sale.get("payer_id") or "")
+                _ba4 = not _ba4_off_market(self)
+                _margin_fee = qty * fee
+                _amount = amount
+                if _ba4 and not _payer_id:
+                    _amount = amount - _margin_fee  # no receivable, no margin
+                paid, tax = self._transfer(gov_buyer, seller, _amount,
                                            town, "warehouse_sale")
-                fac.delivery_revenue[good] = (
-                    fac.delivery_revenue.get(good, 0.0) + qty * fee)
+                _recv_id = ""
+                if _ba4 and _payer_id:
+                    from world_sim.entity_purse import accumulate_unpaid
+                    _recv_id = f"ba4-backstop:{_payer_id}:{seller.entity_id}"
+                    accumulate_unpaid(
+                        self.cw, due=float(paid), paid=0.0,
+                        debtor_class=str(sale.get("payer_kind") or "company"),
+                        debtor_id=_payer_id,
+                        creditor_class="government",
+                        creditor_id=f"town_{town.lower()}",
+                        kind="warehouse_backstop_receivable",
+                        incurred_day=int(self.day),
+                        source_leg_id=_recv_id, town=town)
+                    _owner = getattr(self, "cw", self)
+                    _c = getattr(_owner, "ba4_counters", None)
+                    if _c is None:
+                        _c = _owner.ba4_counters = {}
+                    _c["backstop_receivable"] = _c.get(
+                        "backstop_receivable", 0) + 1
+                if not _ba4 or _payer_id:
+                    fac.delivery_revenue[good] = (
+                        fac.delivery_revenue.get(good, 0.0) + qty * fee)
                 if good in ("lumber", "metal", "tools",
                             "housing_material", "food"):
                     fac.trade_sold_amount += paid - tax
@@ -2251,6 +2361,9 @@ class MarketWorld:
                     "payer_id": sale.get("payer_id"),
                     "purpose": sale.get("purpose", ""),
                     "asset_id": sale.get("asset_id", ""),
+                    "receivable_id": _recv_id,
+                    "margin_paid": (_margin_fee if _payer_id else 0.0),
+                    "sold_map_counted": 1,
                     "rule_fired": "government-backstop"})
                 continue
             paid, tax = self._transfer(buyer, seller, amount, town,
@@ -2269,6 +2382,8 @@ class MarketWorld:
                 "payer_id": sale.get("payer_id"),
                 "purpose": sale.get("purpose", ""),
                 "asset_id": sale.get("asset_id", ""),
+                "margin_paid": qty * fee,
+                "sold_map_counted": 1,
                 "lag": self.day - int(sale["day"])})
         self.cw._warehouse_sales_pending = still_pending
 
@@ -8161,10 +8276,16 @@ class MarketWorld:
         margin_rows = getattr(self.cw, "spot_margin_rows", None) or []
         margin_bad = 0
         worst_margin = 0.0
+        _ba4v = not _ba4_off_market(self)
         for row in margin_rows:
-            gap = abs(float(row["margin_paid_to_company"])
-                      - (float(row["margin_due"])
-                         - float(row["margin_on_sold"])))
+            if _ba4v:
+                gap = abs(float(row["margin_paid_to_company"])
+                          + float(row.get("margin_unpaid_sold", 0.0))
+                          - float(row["margin_on_sold"]))
+            else:
+                gap = abs(float(row["margin_paid_to_company"])
+                          - (float(row["margin_due"])
+                             - float(row["margin_on_sold"])))
             worst_margin = max(worst_margin, gap)
             if gap > TOL:
                 margin_bad += 1
@@ -8207,9 +8328,15 @@ class MarketWorld:
                 key = (day - 1, oid)
             netted[key] = netted.get(key, 0.0) + float(r["sold_qty"])
         agg_worst = 0.0
+        _unpaid_by_op = {}
+        for r in margin_rows:
+            _unpaid_by_op[str(r["operation_id"])] = _unpaid_by_op.get(
+                str(r["operation_id"]), 0.0) + float(
+                r.get("margin_unpaid_sold", 0.0))
         for oid in sorted(by_op):
             due, sold, paid = by_op[oid]
-            gap = abs(paid - (due - sold))
+            gap = abs(paid + _unpaid_by_op.get(oid, 0.0) - sold) \
+                if _ba4v else abs(paid - (due - sold))
             agg_worst = max(agg_worst, gap)
             if gap > TOL:
                 gaps.append(
@@ -8440,6 +8567,11 @@ class MarketWorld:
         tu_due_bad = 0
         _src_cache = {}
         _content_seen = {}
+        _tu_qty_map = {}
+        for _r2 in margin_rows:
+            if _r2.get("true_up"):
+                _k2 = (int(_r2["day"]), str(_r2["operation_id"]))
+                _tu_qty_map[_k2] = _tu_qty_map.get(_k2, 0.0) + float(_r2["sold_qty"])
         for r in margin_rows:
             oid = str(r["operation_id"])
             qty = float(r["sold_qty"])
@@ -8518,7 +8650,11 @@ class MarketWorld:
                         f"op {oid} margin_due {due:.6f} != capacity "
                         f"{_capf:.6f} x authoritative rate {_auth:.6f}")
                 _sold = float(_sold_union.get((sday, oid), 0.0))
-                if abs(qty - min(_sold, _capf)) > TOL:
+                _expect_qty = _sold if _ba4v else min(_sold, _capf)
+                _tu_q = _tu_qty_map.get((sday, oid), 0.0)
+                if _ba4v and _tu_q>0:
+                    _expect_qty = _sold - _tu_q
+                if abs(qty - _expect_qty) > TOL:
                     qty_bad += 1
                     gaps.append(
                         f"spot margin sold_qty mismatch: day {sday} "
@@ -8885,7 +9021,7 @@ class MarketWorld:
                 elif (_split_ord_cnt.get((_sday, _oid), 0) > 0
                         and _split_ord_basis.get((_sday, _oid)) == "capacity"
                         and _c is not None):
-                    _exp = _sold - min(_sold, float(_c))
+                    _exp = (_sold - _split_ord_qty.get((_sday,_oid),0.0)) if _ba4v else _sold - min(_sold, float(_c))
                     if abs(_split_tu_qty[(_sday, _oid)] - _exp) > TOL:
                         split_bad += 1
                         gaps.append(

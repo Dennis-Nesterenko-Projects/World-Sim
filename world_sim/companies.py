@@ -259,7 +259,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from world_sim.construction import (
-    CFacility, CORE_GOODS, _ba1_off, _successor_off)
+    CFacility, CORE_GOODS, _ba1_off, _ba4_off, _successor_off)
 from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
@@ -1568,21 +1568,63 @@ class CompaniesWorld:
                     cw, "distributor_bought_prev_day", None) or {}
                 _dist2b_prev = getattr(
                     cw, "distributor_bought_2b_prev_day", None) or {}
-                _remaining = float(output_basis)
-                _spot_qty = min(
-                    float(_sold_prev.get(op.entity_id, 0.0)), _remaining)
-                _remaining -= _spot_qty
-                _contract_qty = min(
-                    float(_contract_prev.get(op.entity_id, 0.0)),
-                    _remaining)
-                _remaining -= _contract_qty
-                _dist2_qty = min(
-                    float(_dist2_prev.get(op.entity_id, 0.0)), _remaining)
-                sold_qty = _spot_qty + _contract_qty + _dist2_qty
-                _dist2b_qty = float(
-                    _dist2b_prev.get(op.entity_id, 0.0))
+                _ba4 = not _ba4_off(cw)
+                if _ba4:
+                    # BA4: sold uncapped (carry earns sale day,
+                    # once); 2b qty counts once as distributor
+                    # sale leg. Paid fraction from market
+                    # allocation rows: shortfall pro-rata only.
+                    _spot_qty = float(_sold_prev.get(op.entity_id, 0.0))
+                    _contract_qty = float(
+                        _contract_prev.get(op.entity_id, 0.0))
+                    _dist2_qty = float(
+                        _dist2_prev.get(op.entity_id, 0.0))
+                    _dist2b_qty = float(
+                        _dist2b_prev.get(op.entity_id, 0.0))
+                    sold_qty = (_spot_qty + _contract_qty
+                                + _dist2_qty + _dist2b_qty)
+                    _dist2_qty = _dist2_qty + _dist2b_qty
+                else:
+                    _remaining = float(output_basis)
+                    _spot_qty = min(
+                        float(_sold_prev.get(op.entity_id, 0.0)),
+                        _remaining)
+                    _remaining -= _spot_qty
+                    _contract_qty = min(
+                        float(_contract_prev.get(op.entity_id, 0.0)),
+                        _remaining)
+                    _remaining -= _contract_qty
+                    _dist2_qty = min(
+                        float(_dist2_prev.get(op.entity_id, 0.0)),
+                        _remaining)
+                    sold_qty = _spot_qty + _contract_qty + _dist2_qty
+                    _dist2b_qty = float(
+                        _dist2b_prev.get(op.entity_id, 0.0))
                 margin_on_sold = sold_qty * op.margin
-                margin = margin_due - margin_on_sold
+                if _ba4:
+                    _alloc = getattr(
+                        cw, "ba4_margin_alloc_prev_day", None) or []
+                    _paid_margin = None
+                    _alloc_qty = 0.0
+                    for _a in _alloc:
+                        if str(_a.get("seller_op_id", "")) == op.entity_id:
+                            _paid_margin = float(
+                                _paid_margin or 0.0) + float(
+                                _a.get("margin_paid", 0.0))
+                            _alloc_qty += float(_a.get("qty", 0.0))
+                    if _paid_margin is None:
+                        # No named payer+paid allocation: zero.
+                        # 2b-only qty: distributor leg named in
+                        # row, unpaid gap unclaimed (6447 P1).
+                        margin = 0.0
+                    else:
+                        margin = _paid_margin
+                    # Negative sold margin: seller bears full
+                    # loss, never floored, unsold no offset.
+                    if op.margin < 0 and sold_qty > 0:
+                        margin = margin_on_sold
+                else:
+                    margin = margin_due - margin_on_sold
                 # Transform-16020 Q1(b): the day's recorded input
                 # draw cost for this operation (step() recorded it;
                 # 0.0 when nothing was drawn). The credit follows
@@ -1600,6 +1642,12 @@ class CompaniesWorld:
                     "margin_rate": op.margin, "margin_due": margin_due,
                     "sold_qty": sold_qty, "margin_on_sold": margin_on_sold,
                     "margin_paid_to_company": margin, "true_up": "",
+                    "margin_unsold_unpaid": margin_due - margin_on_sold,
+                    "margin_paid_sold": margin,
+                    "margin_unpaid_sold": margin_on_sold - margin,
+                    "sale_day": int(self.day) - 1,
+                    "good": op.output,
+                    "seller_company_id": comp.entity_id,
                     "contract_sold_qty": _contract_qty,
                     "distributor_sold_qty": _dist2_qty,
                     "distributor_2b_qty": _dist2b_qty})
@@ -1692,10 +1740,14 @@ class CompaniesWorld:
                 _wash_gov = (_wash_entry.government_id
                              if _wash_entry is not None
                              else f"town_{op.town.lower()}")
-                if margin_on_sold != 0.0:
-                    cw._credit_government(_wash_gov, margin_on_sold)
-                comp.cash -= (margin_on_sold + _t16_draw_cost)
-                if op.kind in ("mine", "farm") and margin < 0:
+                if _ba4_off(cw):
+                    if margin_on_sold != 0.0:
+                        cw._credit_government(_wash_gov, margin_on_sold)
+                    comp.cash -= (margin_on_sold + _t16_draw_cost)
+                # BA4 P3: washout abolished, zero margin cash.
+                # Seller already received paid margin in price.
+                _neg_basis = margin if _ba4_off(cw) else margin
+                if op.kind in ("mine", "farm") and _neg_basis < 0:
                     # Mines and farms are cost centres by backbone
                     # design (construction.py: "their value is in
                     # enabling downstream production; the site
@@ -1717,7 +1769,7 @@ class CompaniesWorld:
                     # the subsidy itself is added here (the live
                     # code's `margin + subsidy` receipt counted a
                     # margin leg the booking had not yet paid).
-                    subsidy = -margin
+                    subsidy = -margin  # BA4: capped at -paid sold
                     _sgov_kind = (op.sponsor_kind or "government")
                     _sgov_id = (op.sponsor_id
                                 or f"town_{op.town.lower()}")
@@ -1737,10 +1789,11 @@ class CompaniesWorld:
                     comp.cash += subsidy
                     comp.revenue_total += max(0.0, margin + subsidy)
                     _withholding = self._levy_taxes(
-                        comp, margin + subsidy, wage_bill, margin * 0.11)
+                        comp, margin + subsidy, wage_bill,
+                        0.0 if not _ba4_off(cw) else margin * 0.11)
                 else:
                     comp.revenue_total += margin
-                    flat = margin * 0.11
+                    flat = 0.0 if not _ba4_off(cw) else margin * 0.11
                     _withholding = self._levy_taxes(
                         comp, margin, wage_bill, flat)
                 # Transform-16020 Q1(b) split: the recorded input
@@ -1763,16 +1816,42 @@ class CompaniesWorld:
                         _sup = self.registry.company_for_source(
                             _d["supplier_eid"])
                         if _sup is None:
-                            continue
-                        _sup.cash += float(_d["cost"])
-                        _sup.revenue_total += float(_d["cost"])
+                            continue  # BA4 P4 supplier None zero
+                        _cost = float(_d["cost"])
+                        if _ba4_off(cw):
+                            _paid_draw = _cost
+                        else:
+                            _paid_draw = min(
+                                _cost, max(0.0, float(comp.cash)))
+                            comp.cash -= _paid_draw
+                            if _cost - _paid_draw > 1e-12:
+                                from world_sim.entity_purse import (
+                                    accumulate_unpaid)
+                                accumulate_unpaid(
+                                    cw, due=_cost, paid=_paid_draw,
+                                    debtor_class="company",
+                                    debtor_id=comp.entity_id,
+                                    debtor_kind=comp.kind,
+                                    creditor_class="company",
+                                    creditor_id=_sup.entity_id,
+                                    creditor_kind=_sup.kind,
+                                    kind="input_draw",
+                                    incurred_day=int(self.day),
+                                    source_leg_id=(
+                                        f"ba4-draw:{comp.entity_id}:"
+                                        f"{_sup.entity_id}:{_item}"),
+                                    town=op.town)
+                        _sup.cash += _paid_draw
+                        _sup.revenue_total += _paid_draw
                         _t16_rows.append({
                             "day": int(self.day),
                             "operation_id": op.entity_id,
                             "town": op.town,
                             "input": _item,
                             "qty": float(_d["qty"]),
-                            "cost": float(_d["cost"]),
+                            "cost": _cost,
+                            "paid": _paid_draw,
+                            "payer_company_id": comp.entity_id,
                             "supplier_town": _d["supplier_town"],
                             "supplier_eid": _d["supplier_eid"],
                             "supplier_company_id": _sup.entity_id})
@@ -1961,7 +2040,12 @@ class CompaniesWorld:
             "margin_rate": float(margin_rate),
             "margin_due": 0.0, "sold_qty": float(sold_qty),
             "margin_on_sold": on_sold,
-            "margin_paid_to_company": -on_sold,
+            "margin_paid_to_company": (
+                on_sold if not _ba4_off(self.cw) else -on_sold),
+            "margin_unsold_unpaid": -on_sold,
+            "margin_paid_sold": (
+                on_sold if not _ba4_off(self.cw) else -on_sold),
+            "margin_unpaid_sold": 0.0,
             "true_up": kind,
             "contract_sold_qty": float(contract_qty),
             "distributor_sold_qty": float(distributor_qty),
@@ -1973,19 +2057,17 @@ class CompaniesWorld:
         if comp is None:
             raise ValueError(
                 f"true-up {kind}: no company for operation {op_id}")
-        comp.cash -= on_sold
-        # Capital-pool replacement: the pool mirror leg is
-        # deleted; the clawed-back margin goes to the country
-        # government treasury (the pool's successor -- the same
-        # destination as the washout's margin_on_sold).
-        _tu_country = (get_registry(self.cw).country_of_town(str(town))
-                       or "")
-        _tu_entry = (get_registry(self.cw).entries.get(_tu_country)
-                     if _tu_country else None)
-        _tu_gov = (_tu_entry.government_id if _tu_entry is not None
-                   else f"town_{str(town).lower()}")
-        if on_sold != 0.0:
-            self.cw._credit_government(_tu_gov, on_sold)
+        if _ba4_off(self.cw):
+            comp.cash -= on_sold
+            _tu_country = (get_registry(self.cw).country_of_town(str(town))
+                           or "")
+            _tu_entry = (get_registry(self.cw).entries.get(_tu_country)
+                         if _tu_country else None)
+            _tu_gov = (_tu_entry.government_id if _tu_entry is not None
+                       else f"town_{str(town).lower()}")
+            if on_sold != 0.0:
+                self.cw._credit_government(_tu_gov, on_sold)
+        # BA4 P3: true-up clawback abolished, zero margin cash.
         return row
 
     def _book_closure_true_ups(self) -> None:
@@ -2021,6 +2103,12 @@ class CompaniesWorld:
             self.cw, "contract_sold_prev_day", None) or {}
         _dist2_prev = getattr(
             self.cw, "distributor_bought_prev_day", None) or {}
+        if not _ba4_off(self.cw):
+            _d2b = getattr(
+                self.cw, "distributor_bought_2b_prev_day", None) or {}
+            _dist2_prev = dict(_dist2_prev)
+            for _k, _v in _d2b.items():
+                _dist2_prev[_k] = _dist2_prev.get(_k, 0.0) + float(_v)
         _legs: Dict[str, Tuple[float, float, float]] = {}
         for _oid, _q in _spot_prev.items():
             _a, _b, _c = _legs.get(str(_oid), (0.0, 0.0, 0.0))
