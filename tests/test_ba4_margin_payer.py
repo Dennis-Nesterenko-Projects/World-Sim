@@ -8,11 +8,26 @@ from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest
-from world_sim.companies import (
-    ba4_pay_draw, ba4_settle_2b, ba4_sponsor_subsidy)
+try:
+    from world_sim.companies import (
+        ba4_pay_draw, ba4_settle_2b, ba4_sponsor_subsidy)
+    from world_sim.market import ba4_allocation_row
+except ImportError:  # parent 28989de3: helpers absent (6452)
+    ba4_pay_draw = ba4_settle_2b = ba4_sponsor_subsidy = None
+    ba4_allocation_row = None
 from world_sim.entity_purse import get_payables
 from world_sim.f5_world import F5World
-from world_sim.market import MarketWorld, ba4_allocation_row
+from world_sim.market import MarketWorld
+
+
+def _require_ba4():
+    assert ba4_pay_draw is not None, \
+        "BA4 helpers absent: parent tree, falsifier red"
+    assert ba4_settle_2b is not None
+    assert ba4_sponsor_subsidy is not None
+    assert ba4_allocation_row is not None
+
+
 TOL = 1e-6
 
 
@@ -37,6 +52,7 @@ def _comp(w):
 
 
 def test_capacity_mint_unsold_zero(f5):
+    _require_ba4()
     rows = _comp(f5).spot_margin_rows
     assert rows
     sold0 = [r for r in rows if float(r["sold_qty"]) == 0.0]
@@ -49,6 +65,7 @@ def test_capacity_mint_unsold_zero(f5):
 
 
 def test_paid_plus_unpaid_equals_on_sold_no_double(f5, f5b):
+    _require_ba4()
     for w in (f5, f5b):
         rows = _comp(w).spot_margin_rows
         assert rows
@@ -80,6 +97,7 @@ def test_paid_plus_unpaid_equals_on_sold_no_double(f5, f5b):
 
 
 def test_existence_both_seeds_counters(f5, f5b):
+    _require_ba4()
     for w in (f5, f5b):
         rows = _comp(w).spot_margin_rows
         assert sum(1 for r in rows if float(r["sold_qty"]) > 0) > 0
@@ -98,6 +116,7 @@ def test_existence_both_seeds_counters(f5, f5b):
 
 
 def test_negative_sold_never_clipped(f5):
+    _require_ba4()
     rows = [r for r in _comp(f5).spot_margin_rows
             if float(r["margin_rate"]) < 0]
     assert rows, "existence negative-rate"
@@ -133,6 +152,7 @@ def test_negative_sold_never_clipped(f5):
 
 
 def test_trueup_zero_cash_paid_on_sold(f5):
+    _require_ba4()
     comp = _comp(f5)
     cash0 = {cid: c.cash for cid, c in comp.registry.companies.items()}
     out = comp.true_up_terminal(
@@ -151,6 +171,7 @@ def test_trueup_zero_cash_paid_on_sold(f5):
 
 
 def test_carry_sold_once_writer_exact(f5):
+    _require_ba4()
     mkt = f5.market
     union = {}
     for src in (mkt.spot_sold_by_op, mkt.contract_sold_by_op,
@@ -178,6 +199,7 @@ def test_carry_sold_once_writer_exact(f5):
 
 
 def test_2b_distributor_leg_paid_or_honest_zero(f5):
+    _require_ba4()
     # Live writer honest-zero both seeds; unit leg is the proof.
     assert sum(f5.market.distributor_bought_2b_by_op.values()) == 0.0
     for dist_cash, expect_paid, expect_payable in (
@@ -232,6 +254,7 @@ def test_2b_distributor_leg_paid_or_honest_zero(f5):
 
 
 def test_draw_rows_payer_paid_once(f5):
+    _require_ba4()
     rows = getattr(f5.market.cw, "_t16_credit_rows", []) or []
     assert rows, "existence draw rows"
     assert f5.market.cw.ba4_counters.get("draw_paid", 0) > 0
@@ -265,6 +288,7 @@ def test_draw_rows_payer_paid_once(f5):
 
 
 def test_shortfall_prorata_named_payable_no_duplicate():
+    _require_ba4()
     mkt = MarketWorld(seed=20261024)
     town = sorted(mkt.cw.towns)[0]
     buyer = SimpleNamespace(entity_id="buyer1", name="buyer1", cash=40.0)
@@ -291,6 +315,7 @@ def test_shortfall_prorata_named_payable_no_duplicate():
 
 
 def test_payer_none_zero_margin():
+    _require_ba4()
     mkt = MarketWorld(seed=20261024)
     town = sorted(mkt.cw.towns)[0]
     seller = SimpleNamespace(entity_id="seller1", name="seller1", cash=5.0)
@@ -306,6 +331,7 @@ def test_payer_none_zero_margin():
 
 
 def test_backstop_receivable_and_no_receivable_no_margin():
+    _require_ba4()
     for payer_id, expect in (("buyer1", True), ("", False)):
         mkt = MarketWorld(seed=20261024)
         town = sorted(mkt.cw.towns)[0]
@@ -338,6 +364,7 @@ def test_backstop_receivable_and_no_receivable_no_margin():
 
 
 def test_fiscal_base_is_paid_sold_not_unsold(f5):
+    _require_ba4()
     # Governments reader: tax census per op == paid-sold base x
     # town rate; sold0/unsold rows contribute exactly zero.
     gov = f5.fertility._find_obj("GovernmentsWorld")
@@ -367,6 +394,7 @@ def test_fiscal_base_is_paid_sold_not_unsold(f5):
 
 
 def test_resume_pickle_no_reset(tmp_path):
+    _require_ba4()
     from world_sim.checkpoint import load_checkpoint, save_checkpoint
     w = F5World(seed=20261024)
     for _ in range(40):
@@ -397,6 +425,7 @@ def test_resume_pickle_no_reset(tmp_path):
 
 
 def test_basis_less_carry_paid_on_sold(f5):
+    _require_ba4()
     rows = _comp(f5).spot_margin_rows
     over = [r for r in rows
             if float(r["margin_on_sold"]) > float(r["margin_due"]) + TOL
@@ -421,6 +450,7 @@ def test_basis_less_carry_paid_on_sold(f5):
 
 
 def test_booking_mint_source_abolished():
+    _require_ba4()
     src = Path("world_sim/construction.py").read_text()
     assert src.count("_comp.cash += booked") == 1
     i = src.index("_comp.cash += booked")
