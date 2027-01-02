@@ -34,7 +34,13 @@ def test_budget_income_mint_spending_sink_blocked():
     assert rows["family_income"]["outstanding"] == out["income"]
     assert rows["family_income"]["debtor_kind"] == (
         "income_source_unresolved")
-    assert rows["family_spending"]["outstanding"] == out["spending"]
+    # BA5 6456: per-kind spending payables, creditor named;
+    # sum preserves aggregate assertion strength.
+    _sp = [r for r in get_payables(layer).to_rows()
+           if r["kind"] == "family_spending"]
+    assert len(_sp) == 4
+    assert abs(sum(r["outstanding"] for r in _sp)
+               - out["spending"]) <= 1e-9
     assert layer.ba3_remedy_counters["income_mint_blocked"] > 0
     assert layer.ba3_remedy_counters["spending_sink_blocked"] > 0
 

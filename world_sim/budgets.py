@@ -125,6 +125,70 @@ SPEND_SPLIT = {"food": 0.40, "housing": 0.30, "services": 0.20,
                "communication": 0.10}
 
 
+def ba5_off(obj) -> bool:
+    """BA5 control (6456): flag on layer/base/cw, set
+    pre-step, never mid-run. Off restores BA4-parent
+    _family_day_ba3 exact."""
+    if obj is None:
+        return False
+    if bool(getattr(obj, "_ba5_off", False)):
+        return True
+    if bool(getattr(obj, "_ba5_off_flag", False)):
+        return True
+    for attr in ("base", "cw", "ledger"):
+        sub = getattr(obj, attr, None)
+        if sub is not None and sub is not obj:
+            if bool(getattr(sub, "_ba5_off", False)):
+                return True
+            if bool(getattr(sub, "_ba5_off_flag", False)):
+                return True
+    return False
+
+
+def ba5_gaps(layer) -> dict:
+    """BA5 validator (6456): named gaps over income/sale
+    rows vs layer counters. Precondition-positive: absent
+    rows with positive counters = gap, never vacuous."""
+    gaps = {}
+    inc_rows = getattr(layer, "ba5_income_rows", None)
+    sale_rows = getattr(layer, "ba5_sale_rows", None)
+    totals = getattr(layer, "ba5_totals", None) or {}
+    if inc_rows is None or sale_rows is None:
+        return {"ba5_rows_absent": float("inf")}
+    for key, r in inc_rows.items():
+        if abs(r["due"] - r["paid"] - r["outstanding"]) > 1e-6:
+            gaps[f"{key}:income_identity"] = (
+                r["due"] - r["paid"] - r["outstanding"])
+        if r["paid"] > 0 and not r.get("payer_id"):
+            gaps[f"{key}:unpaired_income_credit"] = r["paid"]
+        if r["due"] > r["rate"] * r["earner_days"] + 1e-6:
+            gaps[f"{key}:membership_only_mint"] = (
+                r["due"] - r["rate"] * r["earner_days"])
+        if r["paid"] > r["due"] + 1e-6:
+            gaps[f"{key}:double_wage_credit"] = r["paid"] - r["due"]
+    for key, r in sale_rows.items():
+        if abs(r["due"] - r["paid"] - r["outstanding"]) > 1e-6:
+            gaps[f"{key}:sale_identity"] = (
+                r["due"] - r["paid"] - r["outstanding"])
+        if r["paid"] > 0 and not r.get("seller_id"):
+            gaps[f"{key}:receipt_without_sale"] = r["paid"]
+        if r["paid"] > r["due"] + 1e-6:
+            gaps[f"{key}:double_receipt"] = r["paid"] - r["due"]
+        if float(r.get("margin_leg", 0.0)) != 0.0:
+            gaps[f"{key}:gross_double_count_margin"] = float(
+                r["margin_leg"])
+    for name, rows, field in (
+            ("income_due", inc_rows, "due"),
+            ("income_paid", inc_rows, "paid"),
+            ("spending_due", sale_rows, "due"),
+            ("spending_paid", sale_rows, "paid")):
+        want = float(totals.get(name, 0.0))
+        got = sum(float(r[field]) for r in rows.values())
+        if abs(want - got) > 1e-6:
+            gaps[f"ba5_total:{name}"] = want - got
+    return gaps
+
+
 @dataclass
 class HouseholdBudget:
     family_id: str
@@ -208,7 +272,10 @@ class BudgetLayer:
         from world_sim.companies import PERSONAL_INCOME_BY_TIER
         from world_sim.entity_purse import ba3_off
         if not ba3_off(getattr(self, "base", None)):
-            return self._family_day_ba3(family, members)
+            if ba5_off(self) or ba5_off(
+                    getattr(self, "base", None)):
+                return self._family_day_ba3(family, members)
+            return self._family_day_ba5(family, members)
         budget = self.household[family.entity_id]
         daily_income = PERSONAL_INCOME_BY_TIER[family.tier] * members
         # Spending capped at available cash + today's income.
@@ -406,6 +473,18 @@ class BudgetLayer:
             budget.spending_by_kind[kind] += spending * share
         budget.tax_total += tax
         budget.savings_total += savings
+        deposit = self._ba3_tax_deposit(
+            family, budget, tax, tax_due, savings, day)
+        return {"income": income, "spending": spending,
+                "tax": tax, "savings": savings, "deposit": deposit}
+
+
+    def _ba3_tax_deposit(self, family, budget, tax, tax_due,
+                         savings, day):
+        """Tax paired to govs + named-bank deposit (BA3 form,
+        shared BA3/BA5; 6456 extraction, amounts unchanged)."""
+        from world_sim.entity_purse import (
+            accumulate_unpaid, note_counter)
         if tax_due > tax:
             accumulate_unpaid(
                 self, due=tax_due - tax, paid=0.0,
@@ -483,8 +562,250 @@ class BudgetLayer:
                 bank.cash += deposit
                 bank.deposits += deposit
                 budget.deposits_total += deposit
+        return deposit
+
+    def _family_day_ba5(self, family, members):
+        """6456 BA5: paired income source + seller credit.
+
+        Earner = head only (1 if members>0); dependents zero
+        basis named. One income kind: office (named gov
+        pays, no company residual) or wage (employer-of-
+        record debit cash+wages_total). Spending per kind
+        to seller-of-record, pro-rata partial, per-kind
+        payable creditor=seller. Counters restated unpaid
+        paired arrears. EarthChain: no budgets wrapper on
+        earth path (named absence, fixture chain only)."""
+        from world_sim.companies import PERSONAL_INCOME_BY_TIER
+        from world_sim.entity_purse import (
+            accumulate_unpaid, note_counter)
+        budget = self.household[family.entity_id]
+        members = int(members)
+        earners = 1 if members > 0 else 0
+        dependents = max(0, members - earners)
+        rate = PERSONAL_INCOME_BY_TIER[family.tier]
+        income = rate * earners
+        spending = SPEND_RATE * income
+        tax_due = personal_daily_tax_per_worker(
+            family.tier) * earners
+        tax = min(tax_due, max(0.0, family.cash))
+        savings = income - spending - tax_due
+        day = int(getattr(self.base, "day", 0))
+        _comps = getattr(getattr(self, "registry", None),
+                         "companies", {}) or {}
+        totals = getattr(self, "ba5_totals", None)
+        if totals is None:
+            totals = {"income_due": 0.0, "income_paid": 0.0,
+                      "spending_due": 0.0, "spending_paid": 0.0}
+            self.ba5_totals = totals
+            self.ba5_income_rows = {}
+            self.ba5_sale_rows = {}
+        # -- income leg: exactly one kind, named payer.
+        _gov_id = getattr(family, "office_gov_id", "") or ""
+        _inc_paid = 0.0
+        if _gov_id:
+            kind = "office"
+            payer_id = str(_gov_id)
+            debtor_class = "government"
+            _gov = self.gov.governments.get(_gov_id)
+            if _gov is not None and income > 0:
+                _inc_paid = min(income, max(0.0, _gov.treasury))
+                if _inc_paid > 0:
+                    _gov.add_spending(_inc_paid)
+                    family.cash += _inc_paid
+        else:
+            kind = "wage"
+            debtor_class = "company"
+            payer_id = str(
+                getattr(family, "home_company_id", "") or
+                getattr(family, "income_payer_id", "") or "")
+            _payer = _comps.get(payer_id) if payer_id else None
+            if _payer is not None and getattr(
+                    _payer, "status", "operating") == "closed":
+                _payer = None
+            elif _payer is None and not payer_id:
+                # BA3 6429 assignment creation, employer-of-
+                # record: workforce-weighted quantile, sorted
+                # entity_id (permutation-identical).
+                _cands = sorted(
+                    (c for c in _comps.values()
+                     if getattr(c, "town", "") == family.town
+                     and getattr(c, "status", "") == "operating"
+                     and float(getattr(c, "workforce", 0) or 0) > 0
+                     and float(getattr(c, "cash", 0) or 0) > 0),
+                    key=lambda c: str(c.entity_id))
+                if _cands:
+                    _wtot = sum(float(c.workforce) for c in _cands)
+                    _suffix = "".join(
+                        ch for ch in str(family.entity_id)
+                        if ch.isdigit())
+                    _q = ((int(_suffix) % 1000) / 1000.0) * _wtot \
+                        if _suffix else 0.0
+                    _acc = 0.0
+                    _payer = _cands[-1]
+                    for _c in _cands:
+                        _acc += float(_c.workforce)
+                        if _q < _acc:
+                            _payer = _c
+                            break
+                    payer_id = str(_payer.entity_id)
+                    try:
+                        family.income_payer_id = payer_id
+                    except Exception:
+                        pass
+            if _payer is not None and income > 0:
+                _inc_paid = min(
+                    income, max(0.0, float(_payer.cash)))
+                if _inc_paid > 0:
+                    _payer.cash -= _inc_paid
+                    if hasattr(_payer, "wages_total"):
+                        _payer.wages_total = float(
+                            _payer.wages_total) + _inc_paid
+                    family.cash += _inc_paid
+        if income > 0 or earners:
+            key = f"{family.entity_id}:{kind}:{payer_id}"
+            row = self.ba5_income_rows.get(key)
+            if row is None:
+                row = {"family_id": str(family.entity_id),
+                       "kind": kind, "payer_id": payer_id,
+                       "rate": float(rate), "due": 0.0,
+                       "paid": 0.0, "outstanding": 0.0,
+                       "earner_days": 0, "dependent_days": 0,
+                       "count": 0, "town": str(family.town)}
+                self.ba5_income_rows[key] = row
+            row["due"] += income
+            row["paid"] += _inc_paid
+            row["outstanding"] = row["due"] - row["paid"]
+            row["earner_days"] += earners
+            row["dependent_days"] += dependents
+            row["count"] += 1
+            totals["income_due"] += income
+            totals["income_paid"] += _inc_paid
+        accumulate_unpaid(
+            self, due=income, paid=_inc_paid,
+            debtor_class=debtor_class, debtor_id=payer_id,
+            debtor_kind=("" if _inc_paid >= income
+                         else "income_source_unresolved"),
+            creditor_class="family",
+            creditor_id=str(family.entity_id),
+            kind="family_income", incurred_day=day,
+            source_leg_id=f"ba3:family_income:{family.entity_id}",
+            town=str(family.town))
+        # -- spending legs: seller-of-record per kind.
+        _kind_map = {
+            "food": ("store", "distributor"),
+            "housing": ("housing",),
+            "services": ("utility_water", "utility_sewage",
+                         "utility_garbage", "service", "transport",
+                         "waste_hauling", "generator"),
+            "communication": ("telecom", "media"),
+        }
+        _by_kind = getattr(family, "spending_payee_by_kind", None)
+        if not isinstance(_by_kind, dict):
+            _by_kind = {}
+            try:
+                family.spending_payee_by_kind = _by_kind
+            except Exception:
+                pass
+        _sp_items = list(SPEND_SPLIT.items())
+        _dues = [spending * v for _, v in _sp_items]
+        _dues[-1] += spending - sum(_dues)
+        _legs = []
+        for (_kind, _share), _due in zip(_sp_items, _dues):
+            _payee = _comps.get(
+                _by_kind.get(_kind, "") or
+                getattr(family, "spending_payee_id", "") or "")
+            if _payee is None or getattr(
+                    _payee, "status", "") == "closed":
+                _cands = [c for c in _comps.values()
+                          if getattr(c, "town", "") == family.town
+                          and getattr(c, "status", "") == "operating"
+                          and getattr(c, "kind", "")
+                          in _kind_map[_kind]]
+                _payee = (min(
+                    _cands,
+                    key=lambda c: (-float(c.cash),
+                                   str(c.entity_id)))
+                    if _cands else None)
+                if _payee is not None:
+                    _by_kind[_kind] = str(_payee.entity_id)
+            _legs.append((_kind, _due, _payee))
+        _seller_due = sum(d for _, d, payee in _legs
+                          if payee is not None)
+        _avail = max(0.0, float(family.cash))
+        _target = min(_seller_due, _avail)
+        _sp_paid = 0.0
+        for _kind, _due, _payee in _legs:
+            _pay = (_due * _target / _seller_due
+                    if _payee is not None and _seller_due > 0
+                    else 0.0)
+            if _payee is not None and _pay > 0:
+                _payee.cash += _pay
+            _sp_paid += _pay
+            seller_id = (str(_payee.entity_id)
+                         if _payee is not None else "")
+            if _due > 0 or spending > 0:
+                key = f"{family.entity_id}:{_kind}:{seller_id}"
+                row = self.ba5_sale_rows.get(key)
+                if row is None:
+                    row = {"buyer_id": str(family.entity_id),
+                           "seller_id": seller_id,
+                           "seller_kind": str(getattr(
+                               _payee, "kind", "") or ""),
+                           "kind": _kind, "due": 0.0,
+                           "paid": 0.0, "outstanding": 0.0,
+                           "count": 0, "margin_leg": 0.0,
+                           "fees": 0.0, "tax": 0.0,
+                           "town": str(family.town)}
+                    self.ba5_sale_rows[key] = row
+                row["due"] += _due
+                row["paid"] += _pay
+                row["outstanding"] = row["due"] - row["paid"]
+                row["count"] += 1
+                totals["spending_due"] += _due
+                totals["spending_paid"] += _pay
+            accumulate_unpaid(
+                self, due=_due, paid=_pay,
+                debtor_class="family",
+                debtor_id=str(family.entity_id),
+                creditor_class="company" if seller_id else "",
+                creditor_id=seller_id,
+                creditor_kind=("" if seller_id else
+                               "spending_payee_unresolved"),
+                kind="family_spending", incurred_day=day,
+                source_leg_id=(
+                    f"ba5:family_spending:"
+                    f"{family.entity_id}:{_kind}"),
+                town=str(family.town))
+        family.cash -= _sp_paid
+        try:
+            family.spending_payee_id = _by_kind.get("food", "")
+        except Exception:
+            pass
+        if income > _inc_paid:
+            note_counter(self, "income_mint_blocked",
+                         income - _inc_paid)
+        if spending > _sp_paid:
+            note_counter(self, "spending_sink_blocked",
+                         spending - _sp_paid)
+        budget.income_total += income
+        budget.spending_total += spending
+        budget.income_paid_total = float(
+            getattr(budget, "income_paid_total", 0.0)) + _inc_paid
+        budget.spending_paid_total = float(
+            getattr(budget, "spending_paid_total", 0.0)) + _sp_paid
+        for _kind, share in SPEND_SPLIT.items():
+            budget.spending_by_kind[_kind] += spending * share
+        budget.tax_total += tax
+        budget.savings_total += savings
+        deposit = self._ba3_tax_deposit(
+            family, budget, tax, tax_due, savings, day)
         return {"income": income, "spending": spending,
-                "tax": tax, "savings": savings, "deposit": deposit}
+                "tax": tax, "savings": savings,
+                "deposit": deposit, "income_kind": kind,
+                "payer_id": payer_id, "earners": earners,
+                "dependents": dependents,
+                "income_paid": _inc_paid,
+                "spending_paid": _sp_paid}
 
     # -- income factor (before the backbone step) ---------------------
     def compute_income_factor(self, families) -> None:
