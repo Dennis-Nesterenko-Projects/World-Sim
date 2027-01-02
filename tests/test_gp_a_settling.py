@@ -136,8 +136,8 @@ def test_gp2_trade_zero_diagnostic(harness_360):
         assert world.settlements == []
         assert sum(s.delivered_qty for s in world.shipments.values()) == 0.0
         assert len(world.permits) == 1, seed
-        assert len(world.crossings) == (
-            2 if seed == 20261024 else 1), seed
+        # 6457 re-anchor: crossings 3 both seeds.
+        assert len(world.crossings) == 3, seed
         assert all(r.stake == 0.0 for r in govw.posture_records)
 
 

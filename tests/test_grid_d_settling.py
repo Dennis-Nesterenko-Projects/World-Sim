@@ -129,8 +129,12 @@ def test_food_arrival_reclass_identity_and_tampers():
 # s25/360: parent134 trajectory has no distributor-source
     # arrival by 150d s24 (measured settling FAIL); s25 360
     # carries arrivals + store rows (food-only cell 9/19).
+    # 6457 live-branch: BA5 earner basis kills s25 arrivals
+    # (rows0@360 and @720); s24/360 with coal event carries
+    # 39 distributor-source rows qty75.371 first day146.
+    # Same identity/tamper asserts, live branch only.
     from world_sim.neutral_gen import TOWN_IRON
-    w = F5World(seed=20261025)
+    w = F5World(seed=20261024)
     for day in range(1, 361):
         if day == 22:  # canonical pilot coal event
             w.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100

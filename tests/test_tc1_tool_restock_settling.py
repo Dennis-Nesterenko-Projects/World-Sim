@@ -232,9 +232,10 @@ def test_seeding_disabled_control_reproduces_baseline(
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
     world, samples, _diag = _pilot(grid_c_off=True)
     cw = world.cw
-    assert samples[30] == 20
-    assert samples[60] == 20
-    assert samples[360] == 21
+    # 6457 re-anchor: BA5 earner basis samples 18/18/20.
+    assert samples[30] == 18
+    assert samples[60] == 18
+    assert samples[360] == 20
     # Capital-pool replacement: the re-pin figure is the
     # cumulative sponsor-paid total (the pool balance is gone).
     # The pinned value moves with the replacement; the anchor is

@@ -138,7 +138,7 @@ def test_scenario_office_blocked_others_move_with_fare_identity():
     rows = w.family_relocation_flow[before_c["moves"]:]
     assert len(rows) == 7
     assert sorted(cash_before[f.entity_id] for f in movers) == [
-        577.7917808219177] * 7
+        144.4479452054794] * 7
     assert all(r["fare"] == 18.85 for r in rows)
     blocked = [f for f in movers
                if f.entity_id not in {r["family_id"] for r in rows}]

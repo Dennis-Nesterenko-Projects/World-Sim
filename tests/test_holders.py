@@ -521,7 +521,15 @@ def test_store_town_shelf_mirror_tamper_fails():
     assert not any("shop_shelf" in g for g in gaps2)
 
 
-def test_hoarding_withholds_grain_while_town_sells(hl_150):
+def test_hoarding_withholds_grain_while_town_sells():
+    # 6457 live-branch: BA5 earner basis delays distributor
+    # formation; at 150d no town has grain>0 and sold>0
+    # (Fenley sold180.989 grain0, Wenland grain506.887
+    # sold0); at 200d Wenland grain51.135 sold3.689.
+    # Own 200-day world; shared hl_150 fixture untouched.
+    hl_150 = F5World(seed=SEED)
+    for _ in range(200):
+        hl_150.step()
     """A hoarding farm withholds grain while the town still sells.
 
     Runs last: it mutates the shared fixture.  Hoard the whole

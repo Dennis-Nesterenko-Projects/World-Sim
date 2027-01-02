@@ -751,10 +751,10 @@ def test_layer_off_control_exact():
     # differ0-to-0 alone. Material alternative below:
     # market-on day_records exact 810 vs market-off 0.
     assert sum(1 for k in _MARKET_MEDIATED if tb[k] != to[k]) == 0
-    assert tb["demo_pkg_labour_claims"] == 1553.5010581460313
-    assert to["demo_pkg_labour_claims"] == 1553.5010581460313
-    assert tb["demo_pkg_labour_utilisation"] == 0.12848303429986602
-    assert to["demo_pkg_labour_utilisation"] == 0.12848303429986602
+    assert tb["demo_pkg_labour_claims"] == 1520.2079408817308
+    assert to["demo_pkg_labour_claims"] == 1520.2079408817308
+    assert tb["demo_pkg_labour_utilisation"] == 0.12572951140717903
+    assert to["demo_pkg_labour_utilisation"] == 0.12572951140717903
     for k in tb:
         if k in _MARKET_MEDIATED:
             continue

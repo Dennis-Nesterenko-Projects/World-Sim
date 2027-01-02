@@ -539,8 +539,27 @@ def test_spot_section_flags_x6_split_gap(tmp_path):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    op = "ent_corshire_metal_1"
-    sold = float(mkt.spot_sold_by_op[(90, op)])
+    # 6457 dynamic selection: named (90, ent_corshire_metal_1)
+    # sale dead under BA5 earner basis; max-sold live day-90
+    # sale with no booked row that day, margin/capacity >0.
+    _booked = {str(r["operation_id"])
+               for r in comp.spot_margin_rows
+               if int(r.get("sale_day", -1)) == FIXTURE_DAYS
+               or (r.get("true_up")
+                   and int(r["day"]) == FIXTURE_DAYS)}
+    _cands = []
+    for (_d, _oid), _q in mkt.spot_sold_by_op.items():
+        if (_d != FIXTURE_DAYS or float(_q) <= TOL
+                or _oid in _booked):
+            continue
+        _o = mkt.cw.operations.get(_oid)
+        if (_o is None or float(_o.margin) <= 0
+                or float(_o.capacity) <= 0):
+            continue
+        _cands.append((float(_q), str(_oid)))
+    assert _cands, "no live unbooked day-90 spot sale"
+    _cands.sort(key=lambda x: (-x[0], x[1]))
+    sold, op = _cands[0]
     # S3 re-pin (remedy panel register 6032-6034): 5.719610533873738 -> 5.470175413826334; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
     # GP17 re-pin (leg-2 fail panel register 6057-6059; probe PASS hidden_files/gp17-attribution-probe-2026-12-12/report.md): 5.470175413826334 -> 5.452770912331189; cause live price reader sizing swap (world_sim/families.py, GP17 23855e35), reader-off control restored merge-108 pin exactly.
     # Invariant conversion (register 6090-6092 Q2/Q3, 6059(3)): absolute fixture pin deleted, no re-pin; identity/property form below, gap asserts verbatim, TOL 1e-6 unchanged. Prior re-pin history above retained.

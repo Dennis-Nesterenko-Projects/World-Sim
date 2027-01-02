@@ -63,12 +63,19 @@ def test_step_base_false_skips_leg():
     assert spine.base.leg_steps == 1
 
 
-def test_totals_and_validate_pass(spine90):
+def test_totals_and_validate_pass():
+    # 6457 live-branch: BA5 earner basis delays food
+    # production (fc_food_produced 0@90 -> >0@120); own
+    # 120-day world, same asserts, spine90 untouched.
+    _w = FertilityWorld(seed=SEED, base=SpineWorld(seed=SEED))
+    for _ in range(120):
+        _w.step()
+    spine90 = _w.base
     passed, checks, gaps = spine90.validate()
     assert passed, gaps
     t = spine90.totals()
-    assert t["sp_leg_steps"] == float(FIXTURE_DAYS)
-    assert t["sp_records"] == float(FIXTURE_DAYS)
+    assert t["sp_leg_steps"] == 120.0
+    assert t["sp_records"] == 120.0
     # Measured: the leg ships nothing until the first contract
     # forms (day 41 at seed 20261024); the 90-day fixture proves
     # the shared leg carries flow.

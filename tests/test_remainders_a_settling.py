@@ -176,18 +176,18 @@ def test_successor_food_rows_live_r19_drops(live):
         # stronger than prior materiality thresholds.
         if seed == 20261024:
             assert towns == {"Corshire", "Fenley", "Wenland"} \
-                and len(sales) == 191, (seed, towns, len(sales))
+                and len(sales) == 131, (seed, towns, len(sales))
             assert math.fsum(r["qty"] for r in sales) == \
-                4314.1046578707965
+                2256.365874498746
             assert math.fsum(r.get("paid", 0.0) for r in sales) == \
-                40183.674333591065
+                21427.206186124946
         else:
             assert towns == {"Corshire", "Fenley", "Wenland"} \
-                and len(sales) == 336, (seed, towns, len(sales))
+                and len(sales) == 199, (seed, towns, len(sales))
             assert math.fsum(r["qty"] for r in sales) == \
-                14654.830651596676
+                4164.217089463776
             assert math.fsum(r.get("paid", 0.0) for r in sales) == \
-                125120.1061134611
+                39560.537566808795
 
 
 def test_lane_a_off_parent_form():

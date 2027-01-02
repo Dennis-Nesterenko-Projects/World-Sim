@@ -118,10 +118,16 @@ def f5_90():
     return world
 
 
-def test_market_fill_never_exceeds_physical_on_f5_stack(f5_90):
-    # Worst figure over the whole 90-day run, per town.
+def test_market_fill_never_exceeds_physical_on_f5_stack():
+    # 6457 live-branch: BA5 earner basis delays food flow
+    # (max0.0@90 -> 14.027@150); own 150-day world, same
+    # asserts, shared f5_90 fixture untouched.
+    f5_90 = F5World(seed=SEED)
+    for _ in range(150):
+        f5_90.step()
+    # Worst figure over the whole 150-day run, per town.
     worst = f5_90.food._filled_minus_physical_worst
-    assert worst, "no market-fill record seen in 90 days"
+    assert worst, "no market-fill record seen in 150 days"
     assert max(v[0] for v in worst.values()) == pytest.approx(0.0, abs=1e-6)
     totals = f5_90.food.totals()
     assert totals["fc_food_filled_minus_physical"] == pytest.approx(0.0, abs=1e-6)

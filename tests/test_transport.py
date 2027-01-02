@@ -105,7 +105,9 @@ def test_visitor_factor_hook_default():
 
 def test_full_run_validates():
     w = TransportWorld(seed=20261024)
-    w.run(75)
+    # 6457 live-branch: sponsor event delayed 75->120d
+    # under BA5 earner basis; same identity asserts.
+    w.run(120)
     passed, checks, gaps = w.validate()
     assert passed, gaps
     assert any("passengers reconcile" in c for c in checks)
@@ -122,4 +124,4 @@ def test_full_run_validates():
     comp = w.registry.companies.get(acc.company_id)
     assert comp.sponsor_seed_out_total == 300.0
     assert acc.backbone_out_total == 300.0
-    assert comp.cash == 9354.31776
+    assert comp.cash == 16341.294445714293

@@ -22,13 +22,13 @@ def test_generator_retirement_live_identity_existence():
         # 6455 re-anchor: margin-payer + realizable-cap
         # trajectory; exact row counts + writeoff sums per
         # seed, identity asserts below both seeds.
-        assert len(rows) == (24 if seed == 20261024 else 9), seed
+        assert len(rows) == (14 if seed == 20261024 else 13), seed
         assert math.fsum(r["comp_writeoff"] for r in rows) == (
-            899.8965606245141 if seed == 20261024
-            else 238.00851940087568), seed
+            574.8264303972511 if seed == 20261024
+            else 416.3433759615741), seed
         assert math.fsum(r["op_writeoff"] for r in rows) == (
-            486.86039530513887 if seed == 20261024
-            else 181.06428659715263), seed
+            454.572065025925 if seed == 20261024
+            else 239.41272363824018), seed
         gen = [c for c in w._companies.registry.companies.values()
                if c.kind == "generator"]
         closed = [c for c in gen if c.status == "closed"]

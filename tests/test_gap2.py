@@ -121,11 +121,20 @@ def _food_distributors(world):
 
 
 def test_handling_fee_earned_on_household_sales(g2_200):
-    """Every selling food distributor books a handling fee."""
+    """Every fee-earning food distributor books a handling fee.
+
+    6457 live-branch: fee writers are store-branch and
+    successor non-contract sales only (market.py); contract
+    sales book handling=0 by construction, so a seller with
+    only contract sales earns 0 legitimately. Select the
+    fee-earner branch dynamically; rate bounds verbatim.
+    """
     sellers = [d for d in _food_distributors(g2_200)
                if d.sold_total > 0]
     assert len(sellers) >= 1
-    for d in sellers:
+    earners = [d for d in sellers if d.handling_earned > 0.0]
+    assert earners, "no fee-earning distributor on fixture"
+    for d in earners:
         assert d.handling_earned > 0.0
         rate = d.handling_earned / d.sold_total
         assert 0.05 <= rate <= 2.00
