@@ -136,6 +136,10 @@ def register(ctx):
     spot_csv_unpaid = sum(g["unpaid"] for g in spot_groups.values())
     spot_margin_gap = max(
         (abs(float(m["margin_paid_to_company"])
+             + float(m.get("margin_unpaid_sold", 0.0))
+             - float(m["margin_on_sold"]))
+         if "margin_unpaid_sold" in m else
+         abs(float(m["margin_paid_to_company"])
              - (float(m["margin_due"]) - float(m["margin_on_sold"])))
          for m in margin_rows), default=0.0)
     # :23601 aggregate + coverage + true-up recomputation.
@@ -160,10 +164,19 @@ def register(ctx):
             _netted[(_d, _oid)] = _netted.get((_d, _oid), 0.0) + float(m["sold_qty"])
         else:
             _netted[(_d - 1, _oid)] = _netted.get((_d - 1, _oid), 0.0) + float(m["sold_qty"])
+    _unpaid_by_op = {}
+    for m in margin_rows:
+        if "margin_unpaid_sold" in m:
+            _k = str(m["operation_id"])
+            _unpaid_by_op[_k] = _unpaid_by_op.get(_k, 0.0) + float(m["margin_unpaid_sold"])
     _tu_agg_worst = 0.0
     for _oid in _by_op:
         _due, _sold, _paid = _by_op[_oid]
-        _tu_agg_worst = max(_tu_agg_worst, abs(_paid - (_due - _sold)))
+        _unpaid = _unpaid_by_op.get(_oid, 0.0)
+        _has_new = _oid in _unpaid_by_op
+        _tu_agg_worst = max(_tu_agg_worst,
+                            abs(_paid + _unpaid - _sold) if _has_new
+                            else abs(_paid - (_due - _sold)))
     # :23625: the sold reference is the union of the three netted
     # legs (spot + contract flow + Phase 2 buys). Phase 2b is NOT
     # in the union: recorded, never netted (panel 3410-3423, B 5-0).
@@ -408,13 +421,13 @@ def register(ctx):
                                       "reason": "due mismatch",
                                       "value": _due - _capf * _auth})
             _sold = float(_sold_settle.get((_sday, _oid), 0.0))
-            if abs(_qty - min(_sold, _capf)) > TOL_TRACE:
+            if abs(_qty - (_sold if "margin_unpaid_sold" in m else min(_sold, _capf))) > TOL_TRACE:
                 _qty_count += 1
                 if len(_qty_list) < 10:
                     _qty_list.append({"day": int(m["day"]),
                                       "operation_id": _oid,
                                       "reason": "sold_qty mismatch",
-                                      "value": _qty - min(_sold, _capf)})
+                                      "value": _qty - (_sold if "margin_unpaid_sold" in m else min(_sold, _capf))})
         # :23601 fix 5 (ii): true-up due pin -- same predicate
         # as MarketWorld.validate(); needs only the row, so it runs
         # in both paths (market present and CSV-alone).
@@ -626,6 +639,7 @@ def register(ctx):
             _sp_registry = None
         _sp_never_booked_cache = {}
         _sp_ord_cnt = {}
+        _sp_ord_qty = {}
         _sp_ord_basis = {}
         _sp_tu_qty = {}
         _sp_tu_cnt = {}
@@ -640,6 +654,8 @@ def register(ctx):
             else:
                 _sp_ord_cnt[(_sday, _oid)] = _sp_ord_cnt.get(
                     (_sday, _oid), 0) + 1
+                _sp_ord_qty[(_sday, _oid)] = _sp_ord_qty.get(
+                    (_sday, _oid), 0.0) + float(m["sold_qty"])
                 _sp_ord_basis[(_sday, _oid)] = str(m.get("output_basis"))
         _sp_pairs = set(_sp_ord_cnt) | set(_sp_tu_cnt)
         for (_d, _o), _s in _sold_settle.items():
@@ -732,7 +748,7 @@ def register(ctx):
                 elif (_sp_ord_cnt.get((_sday, _oid), 0) > 0
                         and _sp_ord_basis.get((_sday, _oid)) == "capacity"
                         and _c is not None):
-                    _exp = _sold - min(_sold, float(_c))
+                    _exp = (_sold - _sp_ord_qty.get((_sday,_oid),0.0)) if _unpaid_by_op else _sold - min(_sold, float(_c))
                     if abs(_sp_tu_qty[(_sday, _oid)] - _exp) > TOL_TRACE:
                         _split_count += 1
                         if len(_split_list) < 10:

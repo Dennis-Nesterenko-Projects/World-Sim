@@ -1789,7 +1789,7 @@ class BorderCoreWorld:
             sponsor.cash -= CB_SEED
             from world_sim.entity_purse import ba3_off as _b3o
             if not _b3o(self):
-                sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + CB_SEED
+                sponsor.sponsor_seed_outside_total = float(getattr(sponsor, "sponsor_seed_outside_total", 0.0)) + CB_SEED
             self._mirror_distributor_cash(sponsor.entity_id, -CB_SEED)
             self.cb_seed_out_total += CB_SEED
             self.cb_seed_in_total += CB_SEED

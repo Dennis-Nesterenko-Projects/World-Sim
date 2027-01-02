@@ -110,3 +110,16 @@ def test_full_run_validates():
     assert passed, gaps
     assert any("passengers reconcile" in c for c in checks)
     assert any("goods reconcile" in c for c in checks)
+    # BA4 remedy 6455 sponsor identity exact: one accommodation
+    # sponsor debit 300 captured once in backbone_out, cash
+    # exact; no-debit/double/re-add mutants bite here.
+    sponsors = [a for a in w.accommodations
+                if float(getattr(
+                    w.registry.companies.get(a.company_id),
+                    "sponsor_seed_out_total", 0.0)) > 0]
+    assert len(sponsors) == 1
+    acc = sponsors[0]
+    comp = w.registry.companies.get(acc.company_id)
+    assert comp.sponsor_seed_out_total == 300.0
+    assert acc.backbone_out_total == 300.0
+    assert comp.cash == 9354.31776
